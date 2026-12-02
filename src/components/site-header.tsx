@@ -89,7 +89,7 @@ export function SiteHeader({ siteName, serverIp }: { siteName: string; serverIp:
               <Link href="/dashboard" className="flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:brightness-110">
                 <LayoutDashboard className="h-4 w-4" /> داشبورد
               </Link>
-              <button onClick={() => signOut({ callbackUrl: "/" })} className="grid h-10 w-10 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-danger/50 hover:text-danger" title="خروج">
+              <button onClick={() => signOut({ redirect: false }).then(() => window.location.assign("/"))} className="grid h-10 w-10 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-danger/50 hover:text-danger" title="خروج">
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
@@ -120,7 +120,7 @@ export function SiteHeader({ siteName, serverIp }: { siteName: string; serverIp:
                 <>
                   <Link href="/dashboard"><Button className="w-full"><LayoutDashboard className="h-4 w-4" /> داشبورد</Button></Link>
                   {hasRole(session.user.role, ADMIN_ROLES) && <Link href="/admin"><Button variant="outline" className="w-full"><Shield className="h-4 w-4" /> مدیریت</Button></Link>}
-                  <Button variant="ghost" onClick={() => signOut({ callbackUrl: "/" })}><LogOut className="h-4 w-4" /> خروج از حساب</Button>
+                  <Button variant="ghost" onClick={() => signOut({ redirect: false }).then(() => window.location.assign("/"))}><LogOut className="h-4 w-4" /> خروج از حساب</Button>
                 </>
               ) : <Link href="/login"><Button className="w-full">ورود | ثبت‌نام</Button></Link>}
             </div>

@@ -5,9 +5,16 @@ import { AuthForm } from "@/components/auth-form";
 
 export const metadata = { title: "ورود به حساب" };
 
+function safeCallback(value?: string) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  return value;
+}
+
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string; error?: string }> }) {
   const session = await getServerSession(authOptions);
   const params = await searchParams;
-  if (session?.user) redirect(params.callbackUrl || "/dashboard");
-  return <AuthForm mode="login" oauth={oauthAvailability()} callbackUrl={params.callbackUrl || "/dashboard"} error={params.error} />;
+  const callbackUrl = safeCallback(params.callbackUrl);
+  // کاربری که از قبل وارد شده نباید فرم ورود را ببیند (منشأ پیام مبهم «خوش برگشتی»)
+  if (session?.user) redirect(callbackUrl);
+  return <AuthForm mode="login" oauth={oauthAvailability()} callbackUrl={callbackUrl} error={params.error} />;
 }

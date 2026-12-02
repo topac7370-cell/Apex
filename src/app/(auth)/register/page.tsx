@@ -8,6 +8,10 @@ export const metadata = { title: "ساخت حساب کاربری" };
 export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
   const session = await getServerSession(authOptions);
   const params = await searchParams;
-  if (session?.user) redirect(params.callbackUrl || "/dashboard");
-  return <AuthForm mode="register" oauth={oauthAvailability()} callbackUrl={params.callbackUrl || "/dashboard"} />;
+  const callbackUrl = params.callbackUrl && params.callbackUrl.startsWith("/") && !params.callbackUrl.startsWith("//")
+    ? params.callbackUrl
+    : "/dashboard";
+  // اگر همین الان وارد شده‌ای، فرم ثبت‌نام بی‌معنی است
+  if (session?.user) redirect(callbackUrl);
+  return <AuthForm mode="register" oauth={oauthAvailability()} callbackUrl={callbackUrl} />;
 }

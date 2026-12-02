@@ -4,6 +4,7 @@ import { getTheme } from "@/lib/settings";
 import { Providers } from "@/components/providers";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { EmbedAuthNotice } from "@/components/embed-notice";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -40,7 +41,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body style={style} className={theme.animations ? "" : "no-animations"}>
         <Providers>
           <SiteHeader siteName={theme.siteName} serverIp={theme.serverIp} />
-          <main className="min-h-[calc(100vh-72px)]">{children}</main>
+          <main className="min-h-[calc(100vh-72px)]">
+            <div className="container-app pt-4 empty:hidden"><EmbedAuthNotice className="print:hidden" /></div>
+            {children}
+          </main>
           <SiteFooter siteName={theme.siteName} serverIp={theme.serverIp} />
         </Providers>
       </body>
