@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+dist
+.env
+.env.local
+.env.*.local
+!.env.example
+*.db
+*.db-journal
+prisma/migrations/dev.db*
+.DS_Store
+*.log
+plugin/target
+.vercel

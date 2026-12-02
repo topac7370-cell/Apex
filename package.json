@@ -1,0 +1,52 @@
+{
+  "name": "apex-minecraft-store",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Apex — فروشگاه ranks و آیتم سرور ماینکرفت با پنل مدیریت و اتصال زنده به سرور",
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "prisma generate && next build",
+    "start": "next start --hostname 0.0.0.0",
+    "lint": "next lint",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "setup": "prisma migrate deploy && npm run db:seed"
+  },
+  "dependencies": {
+    "@auth/prisma-adapter": "2.11.1",
+    "@fontsource/vazirmatn": "5.2.8",
+    "@prisma/adapter-better-sqlite3": "^6.19.3",
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "3.0.3",
+    "better-sqlite3": "^11.10.0",
+    "clsx": "2.1.1",
+    "date-fns": "4.1.0",
+    "dotenv": "^17.2.3",
+    "framer-motion": "^12.43.0",
+    "lucide-react": "0.554.0",
+    "next": "15.5.29",
+    "next-auth": "4.24.15",
+    "prisma": "6.19.3",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "sonner": "2.0.7",
+    "tailwind-merge": "3.4.0",
+    "zod": "4.1.13"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "2.4.6",
+    "@types/node": "22.19.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.7",
+    "autoprefixer": "10.4.22",
+    "eslint": "9.39.1",
+    "eslint-config-next": "15.5.29",
+    "postcss": "8.5.6",
+    "tailwindcss": "3.4.18",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

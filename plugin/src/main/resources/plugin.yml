@@ -1,0 +1,23 @@
+name: ApexBridge
+version: '${project.version}'
+main: ir.apex.bridge.ApexBridgePlugin
+api-version: '1.20'
+author: Apex
+description: Secure delivery and account-link bridge for the Apex website
+website: https://apex-mc.ir
+commands:
+  apex:
+    description: Apex player commands
+    usage: /apex verify <code>
+    permission: apexbridge.player
+  apexbridge:
+    description: ApexBridge administration
+    usage: /apexbridge <reload|status>
+    permission: apexbridge.admin
+permissions:
+  apexbridge.player:
+    description: Allow using /apex verify to link a Minecraft account
+    default: true
+  apexbridge.admin:
+    description: Manage ApexBridge (reload/status)
+    default: op

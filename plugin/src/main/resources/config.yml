@@ -1,0 +1,14 @@
+# آدرس سایت بدون اسلش آخر
+website-url: "https://your-domain.ir"
+
+# توکن ساخته‌شده در پنل مدیریت ← سرورها و پلاگین
+token: "PASTE_YOUR_TOKEN_HERE"
+
+# فاصله بررسی سفارش‌ها و دستورها (ثانیه)
+poll-interval-seconds: 4
+
+# اسکن playerdata برای شناسایی بازیکنانی که قبلاً وارد شده‌اند
+scan-known-players: true
+
+# نمایش لاگ‌های فنی بیشتر
+debug: false

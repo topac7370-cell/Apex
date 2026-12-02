@@ -1,0 +1,319 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String    @id @default(cuid())
+  name             String?
+  email            String    @unique
+  emailVerified    DateTime?
+  image            String?
+  passwordHash     String?
+  role             String    @default("USER")
+  minecraftUuid    String?   @unique
+  minecraftName    String?   @unique
+  minecraftLinkedAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  orders         Order[]
+  tickets        Ticket[]
+  ticketMessages TicketMessage[]
+  linkChallenges MinecraftLink[]
+  auditLogs      AuditLog[]
+  commandJobs    CommandJob[]
+
+  @@index([role])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  icon      String    @default("Package")
+  sortOrder Int       @default(0)
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  shortDescription String
+  description      String
+  price            Int
+  compareAtPrice   Int?
+  image            String?
+  icon             String   @default("Crown")
+  color            String   @default("#7c3aed")
+  badge            String?
+  type             String   @default("RANK")
+  durationDays     Int?
+  features         String   @default("[]")
+  commands         String   @default("[]")
+  active           Boolean  @default(true)
+  featured         Boolean  @default(false)
+  sortOrder        Int      @default(0)
+  stock            Int?
+  categoryId       String?
+  serverId         String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  server   Server?   @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  orders   Order[]
+
+  @@index([active, featured, sortOrder])
+  @@index([categoryId])
+}
+
+model Server {
+  id              String    @id @default(cuid())
+  name            String
+  host            String?
+  port            Int       @default(25565)
+  tokenHash       String    @unique
+  tokenPrefix     String
+  online          Boolean   @default(false)
+  playerCount     Int       @default(0)
+  maxPlayers      Int       @default(0)
+  version         String?
+  plugins         String    @default("[]")
+  lastSeenAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  products       Product[]
+  orders         Order[]
+  deliveries     Delivery[]
+  players        PlayerSeen[]
+  linkChallenges MinecraftLink[]
+  commandJobs    CommandJob[]
+}
+
+model PlayerSeen {
+  id          String   @id @default(cuid())
+  serverId    String
+  uuid        String
+  name        String
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, uuid])
+  @@index([serverId, name])
+}
+
+model MinecraftLink {
+  id         String   @id @default(cuid())
+  userId     String
+  serverId   String
+  username   String
+  code       String
+  status     String   @default("PENDING")
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  verifiedAt DateTime?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  server     Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([serverId, username, code, status])
+}
+
+model Order {
+  id             String    @id @default(cuid())
+  userId         String
+  productId      String
+  serverId       String?
+  playerName     String
+  playerUuid     String?
+  quantity       Int       @default(1)
+  subtotal       Int
+  discountAmount Int       @default(0)
+  amount         Int
+  status         String    @default("PENDING")
+  gateway        String    @default("mock")
+  authority      String?   @unique
+  refId          String?
+  discountCode   String?
+  paidAt         DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  server     Server?    @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  deliveries Delivery[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([authority])
+}
+
+model Delivery {
+  id         String    @id @default(cuid())
+  orderId    String
+  serverId   String?
+  command    String
+  status     String    @default("QUEUED")
+  attempts   Int       @default(0)
+  lastError  String?
+  createdAt  DateTime  @default(now())
+  sentAt     DateTime?
+  executedAt DateTime?
+
+  order  Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  server Server? @relation(fields: [serverId], references: [id], onDelete: SetNull)
+
+  @@index([serverId, status, createdAt])
+  @@index([orderId])
+}
+
+model Discount {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  type          String    @default("PERCENT")
+  value         Int
+  maxDiscount   Int?
+  minAmount     Int       @default(0)
+  usageLimit    Int?
+  usedCount     Int       @default(0)
+  perUserLimit  Int       @default(1)
+  productIds    String    @default("[]")
+  active        Boolean   @default(true)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([active, code])
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Faq {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  keywords  String   @default("[]")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+model Ticket {
+  id         String    @id @default(cuid())
+  userId     String
+  subject    String
+  status     String    @default("OPEN")
+  priority   String    @default("NORMAL")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages   TicketMessage[]
+
+  @@index([status, updatedAt])
+  @@index([userId, updatedAt])
+}
+
+model TicketMessage {
+  id        String   @id @default(cuid())
+  ticketId  String
+  userId    String?
+  body      String
+  isBot     Boolean  @default(false)
+  isStaff   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+model CommandJob {
+  id            String    @id @default(cuid())
+  serverId      String
+  requestedById String?
+  command       String
+  status        String    @default("QUEUED")
+  output        String?
+  attempts      Int       @default(0)
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+  executedAt    DateTime?
+  server        Server    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  requestedBy   User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([serverId, status, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  String   @default("{}")
+  ip        String?
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+}
