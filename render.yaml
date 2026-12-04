@@ -1,0 +1,58 @@
+services:
+  - type: web
+    name: apex-store
+    runtime: node
+    plan: starter
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    buildCommand: bash scripts/render-build.sh
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # روی سرور واقعی اکانت‌های دمو ساخته نشوند
+      - key: SEED_MODE
+        value: production
+      # مسیر دیتابیس روی دیسک پایدار (باید با mount path یکی باشد)
+      - key: DATABASE_URL
+        value: file:/var/data/apex.db
+      - key: NEXTAUTH_SECRET
+        generateValue: true
+      # آدرس عمومی سرویس؛ بعد از اولین دیپلوی مقدار واقعی را بگذار
+      - key: NEXTAUTH_URL
+        sync: false
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      # اکانت مالک؛ اولین بیلد با این مقادیر seed می‌شود
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: OWNER_NAME
+        value: Apex Owner
+      # پرداخت
+      - key: PAYMENT_MODE
+        value: mock
+      - key: ZARINPAL_MERCHANT_ID
+        sync: false
+      - key: ZARINPAL_SANDBOX
+        value: "true"
+      # OAuth (اختیاری؛ بدون مقدار، دکمه‌ها نمایش داده نمی‌شوند)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+    disk:
+      name: apex-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -10,13 +10,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "درگاه آزمایشی غیرفعال است" }, { status: 403 });
   }
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.redirect(absoluteUrl("/login"));
+  if (!session?.user?.id) return NextResponse.redirect(absoluteUrl("/login", request));
   const form = await request.formData();
   const orderId = String(form.get("orderId") || "");
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order || order.userId !== session.user.id) {
-    return NextResponse.redirect(absoluteUrl("/checkout/result?status=failed"));
+    return NextResponse.redirect(absoluteUrl("/checkout/result?status=failed", request));
   }
   await completeOrder(order.id, { refId: `MOCK-${Date.now()}`, gateway: "mock" });
-  return NextResponse.redirect(absoluteUrl(`/checkout/result?status=success&order=${order.id}`), 303);
+  return NextResponse.redirect(absoluteUrl(`/checkout/result?status=success&order=${order.id}`, request), 303);
 }

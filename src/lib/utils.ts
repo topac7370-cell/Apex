@@ -80,9 +80,27 @@ export function fillCommand(
     .replaceAll("{quantity}", String(values.quantity));
 }
 
-export function absoluteUrl(path: string) {
-  const base = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000";
-  return `${base.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+/**
+ * آدرس مطلق بر اساس origin واقعی درخواست.
+ *
+ * نکته مهم برای Render: متغیرهای `NEXT_PUBLIC_*` در زمان build داخل کد پخته
+ * می‌شوند و اگر آدرس دامنه بعد از بیلد ست شود، ریدایرکت‌ها به localhost می‌روند.
+ * پس اولویت با هدرهای پروکسی است.
+ */
+export function absoluteUrl(path: string, request?: Request) {
+  const target = path.startsWith("/") ? path : `/${path}`;
+  const headers = request?.headers;
+  if (headers) {
+    const host = (headers.get("x-forwarded-host") || headers.get("host") || "").split(",")[0].trim();
+    if (host && !/^localhost|^127\.|^0\.0\.0\.0/.test(host)) {
+      const proto = (headers.get("x-forwarded-proto") || "https").split(",")[0].trim();
+      return `${proto.startsWith("https") ? "https" : "http"}://${host}${target}`;
+    }
+  }
+  const configured = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
+  const isConfiguredReal = configured && !/localhost|127\.0\.0\.1/.test(configured);
+  const base = (isConfiguredReal ? configured : process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  return `${base}${target}`;
 }
 
 export function getClientIp(request: Request) {

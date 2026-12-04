@@ -91,6 +91,11 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET
 };
 
+/**
+ * OAuth در همه‌جا فعال است؛ ولی اگر آدرس بازگشت با دامنه‌ی فعلی نخواند،
+ * NextAuth خطای untrusted-callback می‌دهد. این تابع در زمان اجرا بررسی می‌کند
+ * که NEXTAUTH_URL با دامنه‌ی درخواست یکی باشد.
+ */
 export function oauthAvailability() {
   return {
     google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),

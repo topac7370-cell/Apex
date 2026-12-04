@@ -10,22 +10,40 @@ const adapter = new PrismaBetterSQLite3({
 const prisma = new PrismaClient({ adapter });
 const hashToken = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
 
+const ifEmpty = process.argv.includes("--if-empty");
+const isProduction = process.env.NODE_ENV === "production" || process.env.SEED_MODE === "production";
+
 async function main() {
+  // روی سرور واقعی: اگر دیتابیس از قبل داده دارد یا مالک از env نیامده، هیچ چیزی دست نمی‌زنیم
+  // (اجرای مجدد seed نباید رمز مالک یا محصولات را بازنویسی کند)
+  const existingUsers = await prisma.user.count();
+  if (existingUsers > 0) {
+    console.log(`⏭  seed رد شد — دیتابیس از قبل ${existingUsers} کاربر دارد.`);
+    return;
+  }
+  if (isProduction) {
+    // مقادیر نمونه/توسعه نباید روی سرور واقعی ساخته شوند
+    const password = process.env.OWNER_PASSWORD || "";
+    const email = (process.env.OWNER_EMAIL || "").toLowerCase();
+    if (password.length < 10) throw new Error("OWNER_PASSWORD روی سرور واقعی باید حداقل ۱۰ کاراکتر باشد.");
+    if (/change|password|12345/i.test(password)) throw new Error("OWNER_PASSWORD نمونه است؛ یک رمز واقعی بگذار.");
+    if (email.endsWith(".local") || email.includes("example.")) throw new Error("OWNER_EMAIL باید ایمیل واقعی باشد (مقدار .local مجاز نیست).");
+  }
+
   const ownerEmail = (process.env.OWNER_EMAIL || "owner@apex.local").toLowerCase();
   const ownerPassword = process.env.OWNER_PASSWORD || "ChangeMe123!";
-  const owner = await prisma.user.upsert({
-    where: { email: ownerEmail },
-    create: {
+  const owner = await prisma.user.create({
+    data: {
       email: ownerEmail,
       name: process.env.OWNER_NAME || "Apex Owner",
       passwordHash: await bcrypt.hash(ownerPassword, 12),
       role: "OWNER",
       emailVerified: new Date()
-    },
-    update: { role: "OWNER" }
+    }
   });
 
-  const demoAccounts = [
+  // اکانت‌های دمو فقط در محیط توسعه ساخته می‌شوند، نه روی سایت واقعی
+  const demoAccounts = isProduction ? [] : [
     { email: "player@apex.local", name: "بازیکن آزمایشی", role: "USER", password: "Player123!" },
     { email: "admin@apex.local", name: "ادمین سایت", role: "ADMIN", password: "Admin123!" },
     { email: "dev@apex.local", name: "دولوپر سایت", role: "DEVELOPER", password: "Dev12345!" },
@@ -56,18 +74,18 @@ async function main() {
     update: {}
   });
 
-  const devToken = "apex_dev_local_plugin_token_change_me";
-  const server = await prisma.server.upsert({
-    where: { tokenHash: hashToken(devToken) },
-    create: {
+  // در پروداکشن توکن ثابت و شناخته‌شده ساخته نمی‌شود؛ توکن از پنل مدیریت گرفته می‌شود.
+  const devToken = isProduction ? null : "apex_dev_local_plugin_token_change_me";
+  const existingServer = await prisma.server.findFirst();
+  const server = existingServer ?? await prisma.server.create({
+    data: {
       id: "default-server",
       name: "Apex Survival",
       host: "127.0.0.1",
       port: 25565,
-      tokenHash: hashToken(devToken),
-      tokenPrefix: "apex_dev"
-    },
-    update: {}
+      tokenHash: hashToken(devToken ?? crypto.randomBytes(32).toString("hex")),
+      tokenPrefix: isProduction ? "rotate-me" : "apex_dev"
+    }
   });
 
   const products = [
@@ -233,7 +251,13 @@ async function main() {
   for (const account of demoAccounts) {
     console.log(`${account.role}: ${account.email} / ${account.password}`);
   }
-  console.log(`Development plugin token: ${devToken}\n`);
+  if (!isProduction) console.log(`Development plugin token: ${devToken}`);
+  if (isProduction) {
+    console.log("حالت پروداکشن: بدون اکانت دمو و بدون توکن پیش‌فرض.");
+    console.log("← توکن پلاگین را از پنل مدیریت ← سرورها و پلاگین ← «تعویض توکن» بگیر.\n");
+  } else {
+    console.log("");
+  }
 }
 
 main()

@@ -4,6 +4,15 @@
 
 ---
 
+## دیپلوی روی Render
+
+راهنمای کامل: [`DEPLOY-RENDER.md`](DEPLOY-RENDER.md) — فایل `render.yaml` هم آماده است (سرویس + دیسک پایدار + هلث‌چک).
+
+خلاصه: Build Command = `bash scripts/render-build.sh`، Start = `npm start`، دیسک روی `/var/data`،
+`DATABASE_URL=file:/var/data/apex.db` و `NEXTAUTH_URL=https://<service>.onrender.com`.
+
+> بدون دیسک پایدار، SQLite روی Render با هر دیپلوی ریست می‌شود.
+
 ## شروع سریع
 
 ```bash

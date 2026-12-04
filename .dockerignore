@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+dev.db
+*.db
+*.db-journal
+.env
+.env.local
+plugin/target
+coverage

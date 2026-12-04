@@ -5,15 +5,16 @@
   "description": "Apex — فروشگاه ranks و آیتم سرور ماینکرفت با پنل مدیریت و اتصال زنده به سرور",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "build": "prisma generate && next build",
-    "start": "next start --hostname 0.0.0.0",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0 -p ${PORT:-3000}",
     "lint": "next lint",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "setup": "prisma migrate deploy && npm run db:seed"
+    "setup": "prisma migrate deploy && npm run db:seed",
+    "render:build": "bash scripts/render-build.sh"
   },
   "dependencies": {
     "@auth/prisma-adapter": "2.11.1",

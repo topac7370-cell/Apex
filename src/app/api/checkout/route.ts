@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       const payment = await requestZarinpalPayment({
         amountToman: order.amount,
         description: `خرید ${product.name} برای ${order.playerName} — سفارش ${order.id}`,
-        callbackUrl: absoluteUrl("/api/payments/zarinpal/callback"),
+        callbackUrl: absoluteUrl("/api/payments/zarinpal/callback", request),
         email: user.email
       });
       await prisma.order.update({ where: { id: order.id }, data: { authority: payment.authority } });

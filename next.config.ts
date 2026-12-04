@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"]
   },
+  // better-sqlite3 یک ماژول نیتیو است و نباید توسط webpack بسته‌بندی شود
+  serverExternalPackages: ["better-sqlite3", "@prisma/adapter-better-sqlite3"],
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   }

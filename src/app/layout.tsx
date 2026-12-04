@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: `${theme.siteName} | فروشگاه رسمی سرور ماینکرفت`, template: `%s | ${theme.siteName}` },
     description: theme.heroSubtitle,
     keywords: ["ماینکرفت", "سرور ماینکرفت", "خرید رنک", "Apex", "فروشگاه ماینکرفت"],
-    metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000")
+    metadataBase: new URL(process.env.NEXTAUTH_URL && !/localhost/.test(process.env.NEXTAUTH_URL) ? process.env.NEXTAUTH_URL : process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000")
   };
 }
 
