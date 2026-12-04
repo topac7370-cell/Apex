@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   BadgePercent, Boxes, ChevronLeft, CreditCard, Crown, FileText, LayoutDashboard,
-  Menu, MessageSquareText, Paintbrush, Server, Shield, ShoppingBag, Users, X, Package
+  Menu, MessageSquareText, Paintbrush, Server, Shield, ShoppingBag, Users, Wrench, X, Package
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
@@ -21,6 +21,7 @@ const nav = [
   { href: "/admin/discounts", label: "کدهای تخفیف", icon: BadgePercent, roles: DISCOUNT_ROLES },
   { href: "/admin/support", label: "پشتیبانی و ربات", icon: MessageSquareText, roles: null },
   { href: "/admin/servers", label: "سرورها و پلاگین", icon: Server, roles: null },
+  { href: "/admin/setup", label: "راه‌اندازی سرور", icon: Wrench, roles: null },
   { href: "/admin/appearance", label: "ظاهر و شخصی‌سازی", icon: Paintbrush, roles: null },
   { href: "/admin/audit", label: "لاگ فعالیت‌ها", icon: FileText, roles: OWNER_ROLES }
 ];

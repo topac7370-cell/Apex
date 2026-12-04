@@ -1,14 +1,14 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
-import { PrismaBetterSQLite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-const url = process.env.DATABASE_URL || "file:./dev.db";
+const url = process.env.DATABASE_URL;
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
   engine: "js",
   experimental: { adapter: true },
-  adapter: async () => new PrismaBetterSQLite3({ url }),
+  adapter: async () => new PrismaPg({ connectionString: url }),
   migrations: {
     path: "prisma/migrations",
     seed: "tsx prisma/seed.ts"

@@ -22,6 +22,9 @@ export function SiteFooter({ siteName, serverIp }: { siteName: string; serverIp:
             <Link className="hover:text-primary" href="/store">فروشگاه</Link>
             <Link className="hover:text-primary" href="/dashboard">داشبورد بازیکن</Link>
             <Link className="hover:text-primary" href="/support">پشتیبانی و تیکت</Link>
+            <Link className="hover:text-primary" href="/legal/terms">قوانین و مقررات</Link>
+            <Link className="hover:text-primary" href="/legal/privacy">حریم خصوصی</Link>
+            <Link className="hover:text-primary" href="/legal/refund">بازگشت وجه</Link>
             <Link className="hover:text-primary" href="/login">ورود | ثبت‌نام</Link>
           </div>
         </div>
@@ -44,6 +47,12 @@ export function SiteFooter({ siteName, serverIp }: { siteName: string; serverIp:
       </div>
       <div className="border-t border-border py-5 text-center text-xs leading-6 text-muted-foreground">
         © {new Intl.DateTimeFormat("fa-IR", { year: "numeric" }).format(new Date())} {siteName} — تمامی حقوق محفوظ است. این فروشگاه وابسته به Mojang یا Microsoft نیست.
+        <span className="mx-2 opacity-40">|</span>
+        <Link href="/legal/terms" className="hover:text-primary">قوانین</Link>
+        <span className="mx-2 opacity-40">·</span>
+        <Link href="/legal/privacy" className="hover:text-primary">حریم خصوصی</Link>
+        <span className="mx-2 opacity-40">·</span>
+        <Link href="/legal/refund" className="hover:text-primary">بازگشت وجه</Link>
       </div>
     </footer>
   );

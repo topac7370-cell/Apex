@@ -1,41 +1,34 @@
 #!/usr/bin/env bash
-# بیلد مخصوص Render — هم برای Blueprint و هم برای تنظیم دستی Build Command
+# بیلد مخصوص Render (PostgreSQL مدیریت‌شده)
 set -euo pipefail
 
 echo "▶ Node $(node --version) / npm $(npm --version)"
 
-# 1) نصب وابستگی‌ها (ماژول نیتیو better-sqlite3 روی خود Render کامپایل می‌شود)
+# 1) وابستگی‌ها
 npm ci
 
-# 2) تولید کلاینت Prisma
+# 2) کلاینت Prisma
 npx prisma generate
 
-# 3) مسیر دیتابیس: در Render باید روی دیسک پایدار باشد
+# 3) دیتابیس: باید Postgres باشد (Render PostgreSQL یا Neon)
 if [ -z "${DATABASE_URL:-}" ]; then
   echo "✖ DATABASE_URL تنظیم نشده است."
-  echo "  روی Render مقدار file:/var/data/apex.db بگذار و دیسک را روی /var/data mount کن."
+  echo "  روی Render یک PostgreSQL بساز و Internal Database URL را در Environment بگذار."
   exit 1
 fi
-echo "▶ DATABASE_URL=${DATABASE_URL}"
+case "$DATABASE_URL" in
+  postgres://*|postgresql://*) echo "▶ DATABASE_URL: PostgreSQL ✅" ;;
+  *) echo "✖ DATABASE_URL باید رشته اتصال PostgreSQL باشد (postgresql://...)"; exit 1 ;;
+esac
 
-DB_PATH="${DATABASE_URL#file:}"
-DB_DIR="$(dirname "$DB_PATH")"
-if [ "$DB_DIR" != "." ] && [ "$DB_DIR" != "/" ]; then
-  mkdir -p "$DB_DIR"
-  if [ ! -w "$DB_DIR" ]; then
-    echo "✖ پوشه $DB_DIR قابل نوشتن نیست. disk را در Render با mountPath=$DB_DIR بساز."
-    exit 1
-  fi
-  echo "▶ مسیر دیتابیس آماده است: $DB_DIR"
-fi
+# 4) مهاجرت‌ها (idempotent) — با درایور pg، چون migrate deploy با adapter
+#    روی ستون‌های نوع name پستگرس شکست می‌خورد
+node scripts/migrate.mjs
 
-# 4) اعمال migrationها (idempotent است؛ داده‌ها حفظ می‌شوند)
-npx prisma migrate deploy
-
-# 5) ساخت اکانت مالک و محصولات اولیه — فقط اگر دیتابیس خالی باشد
+# 5) seed فقط روی دیتابیس خالی و فقط اگر OWNER_* ست شده باشد
 npm run db:seed -- --if-empty
 
-# 6) بیلد Next.js
+# 6) بیلد
 npm run build
 
 echo "✅ بیلد با موفقیت تمام شد"

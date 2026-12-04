@@ -69,7 +69,16 @@ export function slugify(value: string) {
 
 export function fillCommand(
   command: string,
-  values: { player: string; uuid?: string | null; order: string; product: string; quantity: number }
+  values: {
+    player: string;
+    uuid?: string | null;
+    order: string;
+    product: string;
+    quantity: number;
+    duration?: string | null;
+    expiry?: number | null;
+    group?: string | null;
+  }
 ) {
   return command
     .replaceAll("{player}", values.player)
@@ -77,7 +86,10 @@ export function fillCommand(
     .replaceAll("{uuid}", values.uuid ?? "")
     .replaceAll("{order}", values.order)
     .replaceAll("{product}", values.product)
-    .replaceAll("{quantity}", String(values.quantity));
+    .replaceAll("{quantity}", String(values.quantity))
+    .replaceAll("{duration}", values.duration ?? "perm")
+    .replaceAll("{expiry}", values.expiry ? String(values.expiry) : "")
+    .replaceAll("{group}", values.group ?? values.product);
 }
 
 /**

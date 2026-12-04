@@ -1,27 +1,28 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaBetterSQLite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { DEFAULT_THEME } from "../src/lib/constants";
 
-const adapter = new PrismaBetterSQLite3({
-  url: process.env.DATABASE_URL || "file:./dev.db"
-});
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL (PostgreSQL) تنظیم نشده است");
+const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 const hashToken = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
 
 const ifEmpty = process.argv.includes("--if-empty");
+const catalogOnly = process.env.SEED_MODE === "catalog-sync";
 const isProduction = process.env.NODE_ENV === "production" || process.env.SEED_MODE === "production";
 
 async function main() {
   // روی سرور واقعی: اگر دیتابیس از قبل داده دارد یا مالک از env نیامده، هیچ چیزی دست نمی‌زنیم
   // (اجرای مجدد seed نباید رمز مالک یا محصولات را بازنویسی کند)
   const existingUsers = await prisma.user.count();
-  if (existingUsers > 0) {
+  if (existingUsers > 0 && !catalogOnly) {
     console.log(`⏭  seed رد شد — دیتابیس از قبل ${existingUsers} کاربر دارد.`);
     return;
   }
-  if (isProduction) {
+  if (isProduction && !catalogOnly) {
     // مقادیر نمونه/توسعه نباید روی سرور واقعی ساخته شوند
     const password = process.env.OWNER_PASSWORD || "";
     const email = (process.env.OWNER_EMAIL || "").toLowerCase();
@@ -32,18 +33,20 @@ async function main() {
 
   const ownerEmail = (process.env.OWNER_EMAIL || "owner@apex.local").toLowerCase();
   const ownerPassword = process.env.OWNER_PASSWORD || "ChangeMe123!";
-  const owner = await prisma.user.create({
-    data: {
-      email: ownerEmail,
-      name: process.env.OWNER_NAME || "Apex Owner",
-      passwordHash: await bcrypt.hash(ownerPassword, 12),
-      role: "OWNER",
-      emailVerified: new Date()
-    }
-  });
+  const owner = catalogOnly
+    ? await prisma.user.findFirstOrThrow({ select: { id: true } })
+    : await prisma.user.create({
+        data: {
+          email: ownerEmail,
+          name: process.env.OWNER_NAME || "Apex Owner",
+          passwordHash: await bcrypt.hash(ownerPassword, 12),
+          role: "OWNER",
+          emailVerified: new Date()
+        }
+      });
 
   // اکانت‌های دمو فقط در محیط توسعه ساخته می‌شوند، نه روی سایت واقعی
-  const demoAccounts = isProduction ? [] : [
+  const demoAccounts = isProduction || catalogOnly ? [] : [
     { email: "player@apex.local", name: "بازیکن آزمایشی", role: "USER", password: "Player123!" },
     { email: "admin@apex.local", name: "ادمین سایت", role: "ADMIN", password: "Admin123!" },
     { email: "dev@apex.local", name: "دولوپر سایت", role: "DEVELOPER", password: "Dev12345!" },
@@ -75,7 +78,7 @@ async function main() {
   });
 
   // در پروداکشن توکن ثابت و شناخته‌شده ساخته نمی‌شود؛ توکن از پنل مدیریت گرفته می‌شود.
-  const devToken = isProduction ? null : "apex_dev_local_plugin_token_change_me";
+  const devToken = isProduction || catalogOnly ? null : "apex_dev_local_plugin_token_change_me";
   const existingServer = await prisma.server.findFirst();
   const server = existingServer ?? await prisma.server.create({
     data: {
@@ -95,7 +98,8 @@ async function main() {
       description: "رنک VIP برای بازیکنانی که می‌خواهند تجربه متفاوت‌تری داشته باشند؛ شامل کیت هفتگی، خانه اضافه و دسترسی به قابلیت‌های رفاهی.",
       icon: "Shield", color: "#22c55e", badge: "اقتصادی", featured: false,
       features: ["۲ خانه اضافه", "کیت VIP هر ۷۲ ساعت", "رنگ اختصاصی چت", "دسترسی به /craft و /enderchest"],
-      commands: ["lp user {player} parent set vip", "give {player} minecraft:experience_bottle 16"]
+      durationDays: 30,
+      commands: ["lp user {player} parent addtemp vip {duration} accumulate", "give {player} minecraft:experience_bottle 16"]
     },
     {
       slug: "vip-plus", name: "رنک VIP+", price: 279000, compareAtPrice: 349000,
@@ -103,7 +107,8 @@ async function main() {
       description: "VIP+ همه امکانات VIP را دارد و خانه‌ها، کیت‌ها و مزیت‌های بیشتری برای شما فعال می‌کند.",
       icon: "ShieldCheck", color: "#06b6d4", badge: "محبوب", featured: true,
       features: ["۴ خانه اضافه", "کیت VIP+ هر ۴۸ ساعت", "۲ شغل هم‌زمان", "دسترسی به /fly در لابی", "اولویت ورود به سرور"],
-      commands: ["lp user {player} parent set vipplus", "give {player} minecraft:experience_bottle 32"]
+      durationDays: 30,
+      commands: ["lp user {player} parent addtemp vipplus {duration} accumulate", "give {player} minecraft:experience_bottle 32"]
     },
     {
       slug: "mvp", name: "رنک MVP", price: 449000, compareAtPrice: 549000,
@@ -111,7 +116,8 @@ async function main() {
       description: "با رنک MVP schneller progress کن؛ کیت قوی‌تر، خانه بیشتر و امکانات اقتصادی ویژه در انتظارت است.",
       icon: "Sword", color: "#8b5cf6", badge: "پیشنهاد Apex", featured: true,
       features: ["۶ خانه اضافه", "کیت MVP هر ۲۴ ساعت", "۳ شغل هم‌زمان", "کارمزد کمتر فروشگاه", "Particle های اختصاصی", "اولویت ورود به سرور"],
-      commands: ["lp user {player} parent set mvp", "give {player} minecraft:experience_bottle 64"]
+      durationDays: 30,
+      commands: ["lp user {player} parent addtemp mvp {duration} accumulate", "give {player} minecraft:experience_bottle 64"]
     },
     {
       slug: "legend", name: "رنک LEGEND", price: 799000, compareAtPrice: 999000,
@@ -119,7 +125,8 @@ async function main() {
       description: "افسانه سرور شو! LEGEND کامل‌ترین پک Apex با بیشترین خانه، بهترین کیت و نشان اختصاصی است.",
       icon: "Crown", color: "#f59e0b", badge: "ویژه", featured: true,
       features: ["۱۰ خانه اضافه", "کیت LEGEND هر ۱۲ ساعت", "۵ شغل هم‌زمان", "نشان متحرک اختصاصی", "دسترسی به /nick", "اولویت پشتیبانی"],
-      commands: ["lp user {player} parent set legend", "give {player} minecraft:diamond 8"]
+      durationDays: 30,
+      commands: ["lp user {player} parent addtemp legend {duration} accumulate", "give {player} minecraft:diamond 8"]
     },
     {
       slug: "coins-1000", name: "۱۰۰۰ سکه", price: 99000, compareAtPrice: null,
@@ -152,7 +159,7 @@ async function main() {
         serverId: server.id,
         type: index < 4 ? "RANK" : index === 4 ? "COIN" : "KEY",
         sortOrder: index + 1,
-        durationDays: index < 4 ? 30 : null
+        durationDays: product.durationDays ?? null
       },
       update: {
         name: product.name,
@@ -165,7 +172,8 @@ async function main() {
         color: product.color,
         badge: product.badge,
         featured: product.featured,
-        icon: product.icon
+        icon: product.icon,
+        durationDays: product.durationDays ?? null
       }
     });
   }
@@ -251,8 +259,12 @@ async function main() {
   for (const account of demoAccounts) {
     console.log(`${account.role}: ${account.email} / ${account.password}`);
   }
-  if (!isProduction) console.log(`Development plugin token: ${devToken}`);
-  if (isProduction) {
+  if (catalogOnly) {
+    console.log(`\n✅ کاتالوگ همگام شد — محصولات: ${products.length}، FAQ: ${faqs.length}`);
+  } else if (!isProduction) {
+    console.log(`Development plugin token: ${devToken}`);
+  }
+  if (isProduction && !catalogOnly) {
     console.log("حالت پروداکشن: بدون اکانت دمو و بدون توکن پیش‌فرض.");
     console.log("← توکن پلاگین را از پنل مدیریت ← سرورها و پلاگین ← «تعویض توکن» بگیر.\n");
   } else {

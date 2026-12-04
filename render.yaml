@@ -19,9 +19,11 @@ services:
       # روی سرور واقعی اکانت‌های دمو ساخته نشوند
       - key: SEED_MODE
         value: production
-      # مسیر دیتابیس روی دیسک پایدار (باید با mount path یکی باشد)
+      # رشته اتصال PostgreSQL — از سرویس دیتابیس پایین کپی کن
       - key: DATABASE_URL
-        value: file:/var/data/apex.db
+        fromDatabase:
+          name: apex-db
+          property: connectionString
       - key: NEXTAUTH_SECRET
         generateValue: true
       # آدرس عمومی سرویس؛ بعد از اولین دیپلوی مقدار واقعی را بگذار
@@ -52,7 +54,8 @@ services:
         sync: false
       - key: GITHUB_CLIENT_SECRET
         sync: false
-    disk:
-      name: apex-data
-      mountPath: /var/data
-      sizeGB: 1
+databases:
+  - name: apex-db
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"

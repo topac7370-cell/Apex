@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { calculateDiscount } from "@/lib/discounts";
 import { requestZarinpalPayment, zarinpalEnabled } from "@/lib/zarinpal";
 import { absoluteUrl, getClientIp } from "@/lib/utils";
+import { rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   productSlug: z.string(),
@@ -16,6 +17,10 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
+  const limited = rateLimit(`checkout:${getClientIp(request)}`, 10, 60);
+  if (!limited.success) {
+    return NextResponse.json({ error: "تعداد درخواست‌ها زیاد است؛ یک دقیقه بعد دوباره تلاش کن." }, { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } });
+  }
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "ابتدا وارد حساب شوید" }, { status: 401 });
 

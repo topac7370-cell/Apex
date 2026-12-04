@@ -40,7 +40,13 @@ export async function completeOrder(orderId: string, input: { refId: string; gat
             uuid: order.playerUuid,
             order: order.id,
             product: order.product.slug,
-            quantity: order.quantity
+            quantity: order.quantity,
+            // رنک موقت: LuckPerms به فرمت «30d» نیاز دارد
+            duration: order.product.durationDays ? `${order.product.durationDays}d` : null,
+            expiry: order.product.durationDays
+              ? Math.floor(Date.now() / 1000) + order.product.durationDays * 86400
+              : null,
+            group: order.product.slug
           })
         }))
       });

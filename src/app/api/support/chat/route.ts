@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { answerQuestion } from "@/lib/support-bot";
 import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   message: z.string().trim().min(1).max(2000),
@@ -11,6 +12,10 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
+  const limited = rateLimit(`chat:${(request.headers.get("x-forwarded-for") || "local").split(",")[0].trim()}`, 20, 60);
+  if (!limited.success) {
+    return Response.json({ answer: "تعداد پیام‌ها زیاد است؛ یک دقیقه صبر کن.", confidence: 0, escalated: false }, { status: 429 });
+  }
   const session = await getServerSession(authOptions);
   const userId = session?.user?.id;
   try {

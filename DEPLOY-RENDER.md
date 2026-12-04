@@ -1,84 +1,96 @@
-# دیپلوی روی Render
+# دیپلوی روی Render (PostgreSQL)
 
-این پروژه با SQLite کار می‌کند، پس روی Render **حتماً باید دیسک پایدار (Persistent Disk)** داشته باشد؛
-وگرنه با هر دیپلوی همه سفارش‌ها، کاربران و محصولات پاک می‌شوند.
+این پروژه روی **PostgreSQL** اجرا می‌شود — بدون دیسک، بدون ریسک پاک شدن داده، با بکاپ روزانه سرویس دیتابیس.
 
 ---
 
-## گزینه ۱ — Blueprint (سریع‌ترین راه، خودکار)
+## گزینه ۱ — Blueprint (خودکار، پیشنهادی)
 
-فایل [`render.yaml`](render.yaml) در ریشه پروژه آماده است.
+فایل [`render.yaml`](render.yaml) هم سرویس وب و هم دیتابیس را می‌سازد.
 
-1. کد را روی GitHub پوش کن (شاخه `main`).
-2. در داشبورد Render: **New → Blueprint** → ریپو را انتخاب کن.
-3. Render سرویس + دیسک ۱ گیگی روی `/var/data` را می‌سازد.
-4. در تب **Environment** این‌ها را پر کن:
+1. کد را روی شاخه `main` پوش کن.
+2. در Render: **New → Blueprint** → ریپو را انتخاب کن.
+3. بعد از ساخت، در تب **Environment** این‌ها را پر کن:
 
 | کلید | مقدار |
 | --- | --- |
 | `NEXTAUTH_URL` | `https://<service-name>.onrender.com` |
 | `OWNER_EMAIL` | ایمیل واقعی خودت |
-| `OWNER_PASSWORD` | رمز قوی (حداقل ۱۰ کاراکتر) |
-| `ZARINPAL_MERCHANT_ID` | کد ۳۶ رقمی مرچنت (برای پرداخت واقعی) |
+| `OWNER_PASSWORD` | رمز قوی (حداقل ۱۰ کاراکتر، نه شبیه به `ChangeMe`) |
+| `ZARINPAL_MERCHANT_ID` | کد ۳۶ رقمی مرچنت (وقتی مجوز گرفتی) |
 
-5. Deploy کن. آدرس `/api/health` باید `{"ok":true,"database":"connected"}` بدهد.
+4. Deploy کن. سپس `https://<service>/api/health` را باز کن؛ باید ببینی:
 
-> ⚠️ بعد از اولین دیپلوی موفق، `OWNER_EMAIL` و `OWNER_PASSWORD` را از Environment **حذف کن**
-> (یا خالی بگذار). seed فقط وقتی اجرا می‌شود که دیتابیس خالی باشد، ولی پاک کردنشان امن‌تر است.
+```json
+{ "ok": true, "database": "connected", "products": 6, "users": 1 }
+```
 
 ---
 
-## گزینه ۲ — دستی (Web Service)
+## گزینه ۲ — دستی
 
-اگر Blueprint را دوست نداری:
+**۱) دیتابیس:** New → PostgreSQL (پلن Basic 256MB کافی است) → بعد از ساخته شدن، **Internal Database URL** را کپی کن.
 
-1. **New → Web Service** → ریپو را وصل کن.
-2. تنظیمات:
+**۲) سرویس وب:** New → Web Service:
 
 | فیلد | مقدار |
 | --- | --- |
-| Runtime | Node |
 | Build Command | `bash scripts/render-build.sh` |
 | Start Command | `npm start` |
 | Health Check Path | `/api/health` |
-| Instance Type | Starter (به بالا) |
 
-3. **Environment** → `Add Environment Variable`:
+**۳) Environment:**
 
 ```
 NODE_VERSION=22.12.0
 NODE_ENV=production
 SEED_MODE=production
-DATABASE_URL=file:/var/data/apex.db
-NEXTAUTH_URL=https://<service-name>.onrender.com
-NEXTAUTH_SECRET=<خروجی openssl rand -base64 32>
+DATABASE_URL=postgresql://...        ← Internal Database URL
+NEXTAUTH_URL=https://<service>.onrender.com
+NEXTAUTH_SECRET=<openssl rand -base64 32>
 OWNER_EMAIL=you@example.com
 OWNER_PASSWORD=<رمز قوی>
 PAYMENT_MODE=mock
 ```
 
-4. **Disks → Add Disk**: Name=`apex-data`، Mount Path=`/var/data`، Size=`1 GB`.
-   > مسیر mount **باید** با مسیر داخل `DATABASE_URL` یکی باشد.
-5. Deploy.
+---
+
+## چه اتفاقی در بیلد می‌افتد؟
+
+`scripts/render-build.sh`:
+
+1. `npm ci` — نصب وابستگی‌ها
+2. `prisma generate` — ساخت کلاینت
+3. بررسی اینکه `DATABASE_URL` پستگرس باشد
+4. `node scripts/migrate.mjs` — اجرای مهاجرت‌ها (idempotent)
+5. `npm run db:seed -- --if-empty` — فقط اگر دیتابیس خالی باشد: ساخت مالک + محصولات + FAQ
+6. `npm run build`
+
+> **چرا migrate با اسکریپت خودمان؟** موتور `prisma migrate deploy` وقتی Driver Adapter استفاده می‌شود، ستون‌های
+> نوع `name` پستگرس را نمی‌تواند بخواند (`Column type 'name' could not be deserialized`). اسکریپت
+> `scripts/migrate.mjs` همان فایل‌های SQL را با درایور `pg` اجرا می‌کند و در `_prisma_migrations` ثبت می‌کند؛
+> خروجی دقیقاً همان چیزی است که Prisma انتظار دارد و `prisma migrate status` تأییدش می‌کند.
 
 ---
 
 ## بعد از بالا آمدن
 
-1. `https://<service>.onrender.com/api/health` → باید `ok:true` بدهد.
-2. `/login` → با `OWNER_EMAIL` و `OWNER_PASSWORD` وارد شو.
-3. `/admin/servers` → «تعویض توکن» بزن و توکن پلاگین را بردار (روی پروداکشن توکن پیش‌فرض ساخته نمی‌شود).
-4. `plugins/ApexBridge/config.yml` روی سرور ماینکرفت:
-   ```yaml
-   website-url: "https://<service-name>.onrender.com"
-   token: "apex_..."
-   poll-interval-seconds: 4
+1. `/login` → با `OWNER_EMAIL` و `OWNER_PASSWORD` وارد شو.
+2. **`/admin/setup`** → «راه‌اندازی سرور»: دستورهای آماده LuckPerms را کپی کن و **یک‌بار** در کنسول سرور اجرا کن:
    ```
-5. `/admin/appearance` → اسم سایت، آی‌پی سرور و رنگ‌ها را تنظیم کن.
+   lp creategroup vip
+   lp group vip setweight 40
+   lp group vip meta setprefix 100 "&a[VIP] &a"
+   ...
+   ```
+   (صفحه، همه را با وزن و رنگ برای رنک‌های خودت می‌سازد.)
+3. `/admin/servers` → «تعویض توکن» → توکن را در `plugins/ApexBridge/config.yml` بگذار.
+4. `/admin/appearance` → نام سایت، آی‌پی سرور و پالت رنگی.
+5. یک خرید تستی بکن (با `PAYMENT_MODE=mock`) و ببین دستور در «صف تحویل» و سپس لاگ سرور اجرا می‌شود.
 
 ---
 
-## پرداخت واقعی (زرین‌پال)
+## پرداخت واقعی (بعد از گرفتن مجوز زرین‌پال)
 
 ```
 PAYMENT_MODE=zarinpal
@@ -86,53 +98,49 @@ ZARINPAL_MERCHANT_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 ZARINPAL_SANDBOX=false
 ```
 
-Callback که باید در پنل زرین‌پال ثبت شود:
+Callback که در پنل زرین‌پال ثبت می‌کنی:
 
 ```
-https://<service-name>.onrender.com/api/payments/zarinpal/callback
+https://<service>.onrender.com/api/payments/zarinpal/callback
 ```
 
-آدرس callback به‌صورت خودکار از دامنه‌ی درخواست ساخته می‌شود؛ اگر دامنه اختصاصی وصل کردی
-فقط `NEXTAUTH_URL` را به همان دامنه تغییر بده.
+> آدرس callback از دامنه‌ی واقعی درخواست ساخته می‌شود؛ بعد از وصل کردن دامنه اختصاصی فقط `NEXTAUTH_URL` را عوض کن.
+
+صفحات لازم برای تأیید درگاه آماده‌اند: `/legal/terms`، `/legal/privacy`، `/legal/refund` (در فوتر لینک شده‌اند،
+با شرایط تحویل، بازگشت وجه ۲ تا ۷ روز کاری و عدم ذخیره اطلاعات بانکی).
 
 ---
 
-## ورود با گوگل / گیت‌هاب
+## دامنه اختصاصی
 
-در کنسول Google/GitHub این‌ها را ثبت کن و بعد مقادیر را در Render بگذار:
-
-```
-https://<service>.onrender.com/api/auth/callback/google
-https://<service>.onrender.com/api/auth/callback/github
-```
-
-اگر دامنه‌ی فعلی با `NEXTAUTH_URL` نخواند، نسخه فعلی یک هشدار زرد در صفحه ورود نشان می‌دهد
-(به‌جای خطای مبهم `Configuration`).
-
----
-
-## نکات مهم این سرویس
-
-- **پلن Starter**: سرویس بعد از بی‌کاری به خواب می‌رود؛ اولین بازدید چند ثانیه دیر جواب می‌دهد.
-  برای فروشگاه فعال، پلن همیشه‌روشن یا یک cron پینگ روی `/api/health` بگذار.
-- **SQLite تک‌نمونه‌ای است**: روی Render فقط یک instance داشته باش (اتواسکیل را خاموش بگذار)،
-  وگرنه دو پروسه روی یک فایل قفل می‌کنند.
-- **بکاپ**: از `/var/data/apex.db` نسخه پشتیبان بگیر. ساده‌ترین راه، یک Cron Job روی Render:
-  ```
-  sqlite3 /var/data/apex.db ".backup /var/data/backup-$(date +%F).db"
-  ```
-- **مهاجرت به Postgres**: اگر بعداً رشد کردی، `provider` را در `prisma/schema.prisma` عوض کن و
-  `DATABASE_URL` را به Postgres بده؛ منطق اپ تغییری لازم ندارد (به‌جز جایگزینی `PrismaBetterSQLite3` با adapter پستگرس).
+1. Render → Settings → Custom Domain → دامنه را اضافه کن.
+2. رکورد CNAME را در DNS بگذار.
+3. `NEXTAUTH_URL` و `NEXT_PUBLIC_APP_URL` را به `https://your-domain.ir` تغییر بده و Redeploy کن.
+4. برای گوگل/گیت‌هاب، redirect URI را روی همان دامنه تنظیم کن:
+   ```
+   https://your-domain.ir/api/auth/callback/google
+   https://your-domain.ir/api/auth/callback/github
+   ```
 
 ---
 
-## چک‌لیست سریع
+## نکات عملیاتی
 
-- [ ] دیسک روی `/var/data` وصل است
-- [ ] `DATABASE_URL=file:/var/data/apex.db`
-- [ ] `NEXTAUTH_URL` دامنه واقعی (بدون اسلش آخر)
+- **پلن Starter**: سرویس بعد از بی‌کاری می‌خوابد. برای فروشگاه فعال پلن همیشه‌روشن بگیر یا با cron روی `/api/health` بیدار نگهش دار.
+- **بکاپ**: Render برای PostgreSQL بکاپ روزانه دارد؛ روی پلن Basic می‌توانی PITR نداشته باشی — خروجی دستی با `pg_dump` بگیر.
+- **مهاجرت به Neon/Supabase**: فقط `DATABASE_URL` را عوض کن؛ کد تغییری لازم ندارد (همان `pg` + Prisma).
+- **اتصال پلاگین**: پلاگین فقط HTTPS خروجی به سایت دارد؛ نیازی به باز کردن پورت روی سرور ماینکرفت نیست.
+
+---
+
+## چک‌لیست
+
+- [ ] سرویس PostgreSQL ساخته شد
+- [ ] `DATABASE_URL` = Internal Database URL (نه External)
+- [ ] `NEXTAUTH_URL` = دامنه واقعی بدون اسلش انتهایی
 - [ ] `NEXTAUTH_SECRET` تولید شده
+- [ ] `OWNER_EMAIL` / `OWNER_PASSWORD` واقعی
 - [ ] `/api/health` سبز است
-- [ ] ورود با اکانت مالک انجام شد
-- [ ] توکن پلاگین ساخته و در `config.yml` سرور گذاشته شد
-- [ ] `/admin/appearance` تنظیم شد
+- [ ] دستورهای `/admin/setup` در کنسول اجرا شد
+- [ ] توکن پلاگین در `config.yml` قرار گرفت و سرور «آنلاین» شد
+- [ ] یک خرید تستی تا تحویل موفق

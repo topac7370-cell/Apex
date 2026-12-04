@@ -15,12 +15,31 @@
 
 ## شروع سریع
 
+پیش‌نیاز: **Node 22** و یک **PostgreSQL** (لوکال با Docker یا Render/Neon).
+
 ```bash
+# دیتابیس لوکال با Docker
+docker run -d --name apex-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
+
 npm install
-cp .env.example .env          # مقادیر را پر کنید
-npm run setup                 # migrate + seed (محصولات، FAQ، اکانت‌های دمو)
-npm run dev                   # http://localhost:3000
+cp .env.example .env            # DATABASE_URL و بقیه مقادیر را پر کن
+npm run db:migrate              # ساخت جدول‌ها
+npm run setup                   # seed: مالک، محصولات، FAQ
+npm run dev                     # http://localhost:3000
 ```
+
+اسکریپت‌های مدیریت دیتابیس:
+
+| دستور | کار |
+| --- | --- |
+| `npm run db:migrate` | اجرای مهاجرت‌های جدید |
+| `npm run db:status` | نمایش وضعیت مهاجرت‌ها |
+| `npm run db:seed` | ساخت داده‌های اولیه (idempotent؛ روی دیتابیس پر کاری نمی‌کند) |
+| `npm run db:sync` | به‌روزرسانی کاتالوگ (محصولات/FAQ) بدون دست زدن به کاربران و سفارش‌ها |
+| `npm run db:reset` | ⚠️ پاک کردن کامل و ساخت مجدد (فقط توسعه) |
+
+> `prisma migrate deploy` مستقیم استفاده نکن: با Driver Adapter روی پستگرس خطای
+> `Column type 'name' could not be deserialized` می‌دهد. از `npm run db:migrate` استفاده کن.
 
 بیلد پروداکشن:
 
@@ -61,7 +80,7 @@ npm run build && npm start
 ## معماری
 
 - **Next.js 15 (App Router) + TypeScript + Tailwind** — SSR با کش هوشمند (`unstable_cache` برای تم، revalidate صفحه اصلی) و RTL کامل.
-- **Prisma + SQLite** با Driver Adapter (`better-sqlite3`) — بدون نیاز به دانلود موتور باینری، مناسب اجرای محلی و انتقال به Postgres در پروداکشن.
+- **Prisma + PostgreSQL** با Driver Adapter (`@prisma/adapter-pg` + `pg`) — بدون موتور باینری، با connection pool و پشتیبانی از Render/Neon/Supabase.
 - **NextAuth** — ورود با ایمیل/رمز + Google + GitHub (دکمه‌های OAuth فقط وقتی کلیدها تنظیم شده باشند نمایش داده می‌شوند).
 - **Zarinpal** — درخواست/تأیید پرداخت سمت سرور، تأیید idempotent (کد ۱۰۰ و ۱۰۱)، تغییر وضعیت اتمیک سفارش.
 - **ApexBridge** — پلاگین Paper/Spigot که با توکن به سایت وصل می‌شود، بازیکنان را ثبت می‌کند، سفارش‌ها را تحویل می‌دهد و نتیجه را گزارش می‌کند.
